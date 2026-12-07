@@ -435,6 +435,17 @@ table.cw td.cell.sel span.n{color:#5a4a1a}
 .dv-tr{font-size:20px;color:var(--sky)}
 .dv-heard{font-size:15px;color:var(--dim);min-height:20px}
 .dv-hint{font-size:12.5px;color:var(--dim);margin-top:10px}
+.tr-dir{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);align-items:center;gap:8px;margin:2px 0 12px}
+.tr-lang{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:74px;min-width:0;padding:8px 6px;
+  border-radius:var(--r);border:1.5px solid color-mix(in srgb,var(--chalk) 22%,transparent);background:var(--board-lt);color:var(--chalk);font:inherit;cursor:pointer}
+.tr-lang:active{transform:translateY(1px)}
+.tr-lang .cap{display:flex;align-items:center;gap:6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.tr-lang .cap .fl{font-size:22px;line-height:1;letter-spacing:0}
+.tr-lang b{max-width:100%;font-size:16.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-swap{width:64px;height:64px;padding:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  border:1.5px solid var(--yellow);background:color-mix(in srgb,var(--yellow) 16%,transparent);color:var(--yellow);transition:transform .35s ease}
+.tr-swap svg{width:36px;height:36px}
+.tr-swap.spin{transform:rotate(180deg)}
 .tr-out{margin-top:12px;padding:14px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--chalk) 16%,transparent);background:var(--board-lt)}
 .tr-out[hidden]{display:none}
 .tr-text{font-size:20px;line-height:1.4;-webkit-user-select:text;user-select:text}
@@ -446,7 +457,8 @@ table.cw td.cell.sel span.n{color:#5a4a1a}
 .tr-row .t{font-size:15.5px;font-weight:500}
 .tr-row .x{border:0;background:none;color:var(--dim);font-size:18px;cursor:pointer;padding:2px 6px}
 .tr-row .fl{font-size:18px;flex:none}
-#tr-in{min-height:84px;font-size:17px}
+#tr-in{min-height:84px;max-height:55vh;font-size:17px;resize:vertical;overflow-y:auto}
+.tr-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .dv-viz{display:flex;align-items:center;justify-content:center;gap:4px;height:46px;width:150px;margin:2px auto;flex:none}
 .dv-viz i{display:block;width:7px;height:6%;border-radius:4px;background:color-mix(in srgb,var(--chalk) 25%,transparent);transition:height .09s linear}
 .dv-viz.speak i{background:var(--sky)}
@@ -652,6 +664,8 @@ table.cw td.cell.sel span.n{color:#5a4a1a}
 :root[data-theme="grafana"] .btn.ghost.on.mastered{background:rgba(115,191,105,.14);border-color:var(--green);color:var(--green)}
 :root[data-theme="grafana"] .startbtn{font-size:16px!important;padding:14px!important;font-weight:500}
 :root[data-theme="grafana"] .chip{border-color:var(--gf-line2);color:var(--chalk);font-weight:500;padding:7px 12px;font-size:13.5px}
+:root[data-theme="grafana"] .tr-lang{background:var(--gf-2);border-color:var(--gf-line2)}
+:root[data-theme="grafana"] .tr-swap{background:var(--gf-pri);border-color:var(--gf-pri);color:#fff}
 :root[data-theme="grafana"] .chip.on{background:var(--gf-pri)!important;border-color:var(--gf-pri)!important;color:#fff}
 :root[data-theme="grafana"] :is(.badge-on,.badge-act,.bookrow .day){background:var(--gf-pri);color:#fff;border-radius:2px}
 :root[data-theme="grafana"] .rate10 button.on{background:var(--gf-pri);border-color:var(--gf-pri);color:#fff}
@@ -1067,7 +1081,11 @@ table.cw td.cell.sel span.n{color:#5a4a1a}
   </div>
   <div class="sect">Мова співрозмовника</div>
   <div class="chips" id="tr-langs"></div>
-  <button class="btn ghost sm" id="tr-swap" style="margin-bottom:10px"></button>
+  <div class="tr-dir">
+    <button class="tr-lang" id="tr-from" title="Поміняти мови місцями"></button>
+    <button class="tr-swap" id="tr-swap" aria-label="Поміняти мови місцями" title="Поміняти мови місцями"><svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 16h30"/><path d="M30 8l8 8-8 8"/><path d="M40 32H10"/><path d="M18 24l-8 8 8 8"/></g></svg></button>
+    <button class="tr-lang" id="tr-to" title="Поміняти мови місцями"></button>
+  </div>
   <textarea class="note-box" id="tr-in" rows="3" placeholder="Напиши або натисни «Говорити»"></textarea>
   <div class="row2">
     <button class="btn" id="tr-mic">🎤 Говорити</button>
@@ -2176,8 +2194,8 @@ function renderThemes(){
    стає «🆕 Є версія 3.0.1». Посеред тренування не питає - спитає, коли
    повернешся на головну. Сама гра не оновлюється: sw.js віддає збережену
    версію, доки не натиснеш «Оновити». sw.js між версіями НЕ змінювати. */
-const APP_VERSION="3.7.1";            // лише цифри: за ними порівнюються версії
-const APP_DATE="20.11.2026";
+const APP_VERSION="3.7.2";            // лише цифри: за ними порівнюються версії
+const APP_DATE="08.12.2026";
 const APP_EDITION="kysya_edition";    // назва прошивки: 3.5.2_kysya_edition
 const verName=v=>{ v=String(v||""); return /_/.test(v) ? v : v+"_"+APP_EDITION; };
 function renderVersion(){
@@ -2868,7 +2886,7 @@ const trFrom=()=>trCfg().dir==="in" ? trLang() : UA;
 const trTo=()=>trCfg().dir==="in" ? UA : trLang();
 let trLast=null, trRec=null, trVizT=null;
 
-function openTr(){ renderTr(); $("#tr-out").hidden=!trLast; openOverlay("s-tr"); }
+function openTr(){ renderTr(); $("#tr-out").hidden=!trLast; openOverlay("s-tr"); requestAnimationFrame(trFit); }
 function renderTr(){
   const c=trCfg();
   const box=$("#tr-langs"); box.innerHTML="";
@@ -2878,7 +2896,8 @@ function renderTr(){
     b.onclick=()=>{ c.lang=l.c; save(); renderTr(); };
     box.appendChild(b);
   });
-  $("#tr-swap").textContent = (trFrom().f+" "+trFrom().t)+"  →  "+(trTo().f+" "+trTo().t)+"   ⇄";
+  const lb=(el,l,cap)=>{ el.innerHTML='<span class="cap"><span class="fl">'+l.f+'</span>'+cap+'</span><b>'+l.t+'</b>'; };
+  lb($("#tr-from"),trFrom(),"з мови"); lb($("#tr-to"),trTo(),"на мову");
   $("#tr-in").placeholder = "Напиши "+trFrom().t.toLowerCase()+" або натисни «Говорити»";
   renderTrSaved();
 }
@@ -2890,7 +2909,28 @@ function renderTrSaved(){
     +'<div class="t">'+escH(r.dst)+'</div></div><button class="x" data-i="'+(c.saved.length-1-i)+'">✕</button></div>').join("");
   $$("#tr-saved .x").forEach(b=>b.onclick=()=>{ c.saved.splice(+b.dataset.i,1); save(); renderTrSaved(); });
 }
-async function trTranslate(text,from,to){
+/* Довгий текст. Безкоштовні сервіси перекладу приймають лише короткий шматок
+   (MyMemory - до 500 символів, Google у посиланні - теж обмежено), тому раніше
+   перекладалось приблизно одне речення. Тепер текст ріжемо на частини по реченнях
+   (до TR_CHUNK символів), перекладаємо по кілька паралельно і складаємо назад
+   у тому ж порядку, з тими самими абзацами й пробілами. */
+const TR_CHUNK = 450, TR_PAR = 3;
+function trChunks(text,max=TR_CHUNK){
+  let parts;
+  try{ parts=text.split(new RegExp('(?<=[.!?…;:]["»”)\\]]*\\s+|\\n)')); }catch(e){ parts=[text]; }
+  const out=[]; let cur="";
+  for(let p of parts){
+    while(p.length>max){                                   // дуже довге речення - по словах
+      let cut=p.lastIndexOf(" ",max); if(cut<max*.5) cut=max;
+      if(cur){ out.push(cur); cur=""; }
+      out.push(p.slice(0,cut)); p=p.slice(cut);
+    }
+    if(cur && (cur+p).length>max){ out.push(cur); cur=p; } else cur+=p;
+  }
+  if(cur) out.push(cur);
+  return out;
+}
+async function trPiece(text,from,to){
   const q=encodeURIComponent(text);
   try{
     const r=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl="+from+"&tl="+to+"&dt=t&q="+q,{cache:"no-store"});
@@ -2898,22 +2938,47 @@ async function trTranslate(text,from,to){
   }catch(e){}
   const r2=await fetch("https://api.mymemory.translated.net/get?q="+q+"&langpair="+from+"|"+to,{cache:"no-store"});
   const j2=await r2.json();
+  const st=j2 && +j2.responseStatus;
+  if(st===429||st===403||/MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test((j2&&j2.responseDetails)||"")) throw new Error("quota");
   const s2=j2 && j2.responseData && j2.responseData.translatedText;
   if(!s2) throw new Error("bad");
   return s2;
+}
+async function trTranslate(text,from,to,onProgress){
+  const chunks=trChunks(text), res=new Array(chunks.length);
+  let next=0, done=0;
+  const one=async i=>{
+    const m=chunks[i].match(/^(\s*)([\s\S]*?)(\s*)$/);       // пробіли й абзаци по краях зберігаємо як є
+    if(!m[2]){ res[i]=chunks[i]; return; }
+    let t; try{ t=await trPiece(m[2],from,to); }catch(e){ if(e.message==="quota") throw e; t=await trPiece(m[2],from,to); }
+    res[i]=m[1]+t+m[3];
+  };
+  const worker=async()=>{ while(next<chunks.length){ const i=next++; await one(i); done++;
+    if(onProgress) onProgress(done,chunks.length,res); } };
+  await Promise.all(Array.from({length:Math.min(TR_PAR,chunks.length)},worker));
+  return res.join("");
 }
 async function trRun(){
   const text=$("#tr-in").value.trim();
   if(!text){ toast("Спершу напиши або продиктуй текст"); return; }
   if(!navigator.onLine){ toast("Немає інтернету — перекладач працює онлайн"); return; }
+  const run=window.__trRunId=(window.__trRunId||0)+1;
   $("#tr-out").hidden=false; $("#tr-text").textContent="Перекладаю…";
   try{
     const from=trFrom().c, to=trTo().c;
-    const out=await trTranslate(text,from,to);
+    const out=await trTranslate(text,from,to,(d,n,res)=>{
+      if(run!==window.__trRunId || n<2) return;
+      let k=0; while(k<n && res[k]!==undefined) k++;           // показуємо готовий початок по порядку
+      $("#tr-text").textContent=res.slice(0,k).join("")+(d<n?"\n\n⏳ Перекладаю… "+d+" / "+n:"");
+    });
+    if(run!==window.__trRunId) return;
     trLast={src:text, dst:out, from, to, ff:trFrom().f, tf:trTo().f, at:Date.now()};
     $("#tr-text").textContent=out;
   }catch(e){
-    $("#tr-text").textContent="Не вдалося перекласти. Перевір інтернет і спробуй ще раз.";
+    if(run!==window.__trRunId) return;
+    $("#tr-text").textContent = e.message==="quota"
+      ? "Безкоштовний ліміт резервного сервісу перекладу на сьогодні вичерпано. Спробуй пізніше або коротший текст."
+      : "Не вдалося перекласти. Перевір інтернет і спробуй ще раз.";
     trLast=null;
   }
 }
@@ -2921,11 +2986,10 @@ function trSay(){
   if(!trLast) return;
   try{
     speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(trLast.dst);
-    const lg=trLast.to==="uk"?"uk":trLast.to;
-    u.lang=(TR_LANGS.find(l=>l.c===lg)||UA).loc;
-    const v=dvVoice(lg); if(v) u.voice=v;
-    u.rate=.95; window.__trU=u; speechSynthesis.speak(u);
+    const lg=trLast.to==="uk"?"uk":trLast.to, loc=(TR_LANGS.find(l=>l.c===lg)||UA).loc, v=dvVoice(lg);
+    // довгий текст озвучуємо чергою по реченнях: одну довгу фразу Chrome обриває на півслові
+    window.__trU=trChunks(trLast.dst,200).map(t=>t.trim()).filter(Boolean).map(t=>{
+      const u=new SpeechSynthesisUtterance(t); u.lang=loc; if(v) u.voice=v; u.rate=.95; speechSynthesis.speak(u); return u; });
   }catch(e){ toast("Не вдалося озвучити"); }
 }
 function trVizSet(on){
@@ -2954,7 +3018,7 @@ function trMicFinish(){
   $("#tr-mic").textContent="🎤 Говорити"; $("#tr-mic").classList.remove("primary");
   dvTickEnd();
   const txt=m.segs.join(" ").replace(/\s+/g," ").trim();
-  $("#tr-in").value=txt;
+  $("#tr-in").value=txt; trFit();
   if(txt) trRun();
 }
 function trMicSession(){
@@ -2962,7 +3026,7 @@ function trMicSession(){
   const r=new DV_REC(); m.rec=r;
   r.lang=trFrom().loc; r.interimResults=true; r.continuous=false; r.maxAlternatives=1;
   let fin="", itm="", fatal=false, got=false;
-  const show=()=>{ $("#tr-in").value=[...m.segs, (fin+" "+itm).trim()].join(" ").replace(/\s+/g," ").trim(); };
+  const show=()=>{ $("#tr-in").value=[...m.segs, (fin+" "+itm).trim()].join(" ").replace(/\s+/g," ").trim(); trFit(); };
   r.onstart=()=>{
     if(m.first){ m.first=false; dvTick2(); trVizSet(true); $("#tr-mic").textContent="⏹ Стоп"; $("#tr-mic").classList.add("primary"); }
   };
@@ -4738,7 +4802,19 @@ $("#go-list").onclick   =()=>{ listLevel=S.level; renderList(); openOverlay("s-l
 $("#r-close").onclick   =closeOverlay;
 $("#dv-back").onclick=closeOverlay;
 $("#tr-back").onclick=closeOverlay;
-$("#tr-swap").onclick=()=>{ const c=trCfg(); c.dir=c.dir==="in"?"out":"in"; save(); renderTr(); };
+/* Поміняти мови місцями: велика кнопка ⇄ або дотик до будь-якої з мов.
+   Якщо в полі вже перекладений текст - як у Google: переклад переходить у поле
+   і одразу перекладається у зворотний бік; інакше старий результат ховаємо. */
+function trFit(){ const t=$("#tr-in"); if(!t) return; t.style.height="auto"; t.style.height=Math.min(t.scrollHeight+2, innerHeight*.55)+"px"; }
+$("#tr-in").addEventListener("input",trFit);
+function trSwap(){
+  const c=trCfg(); c.dir=c.dir==="in"?"out":"in"; save();
+  $("#tr-swap").classList.toggle("spin");
+  const inp=$("#tr-in");
+  if(trLast && inp.value.trim()===trLast.src){ inp.value=trLast.dst; trFit(); renderTr(); trRun(); }
+  else { trLast=null; $("#tr-out").hidden=true; trFit(); renderTr(); }
+}
+$("#tr-swap").onclick=trSwap; $("#tr-from").onclick=trSwap; $("#tr-to").onclick=trSwap;
 $("#tr-go").onclick=trRun;
 $("#tr-mic").onclick=trMic;
 $("#tr-say").onclick=trSay;
