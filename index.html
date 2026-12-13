@@ -2216,7 +2216,7 @@ function renderThemes(){
    стає «🆕 Є версія 3.0.1». Посеред тренування не питає - спитає, коли
    повернешся на головну. Сама гра не оновлюється: sw.js віддає збережену
    версію, доки не натиснеш «Оновити». sw.js між версіями НЕ змінювати. */
-const APP_VERSION="3.10.0";            // лише цифри: за ними порівнюються версії
+const APP_VERSION="3.10.1";            // лише цифри: за ними порівнюються версії
 const APP_DATE="14.12.2026";
 const APP_EDITION="kysya_edition";    // назва прошивки: 3.5.2_kysya_edition
 const verName=v=>{ v=String(v||""); return /_/.test(v) ? v : v+"_"+APP_EDITION; };
@@ -3161,13 +3161,18 @@ function ocrShrink(file,max=2000){ // великі фото з камери зм
 }
 function ocrClean(t,lang){
   t=String(t||"").replace(/\r/g,"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
-  if(lang==="chi_sim") t=t.replace(/(?<=[　-鿿＀-￯])\s+(?=[　-鿿＀-￯])/g,"");  // пробіли між ієрогліфами
+  if(/^chi_sim/.test(lang)) t=t.replace(/(?<=[　-鿿＀-￯])\s+(?=[　-鿿＀-￯])/g,"");  // пробіли між ієрогліфами
   return t;
 }
 async function trPhoto(file){
   if(!file) return;
-  const src=trFrom(), lang=OCR_LANG[src.c]||OCR_LANG[offKey(src.c)];
-  if(!lang){ toast("Розпізнавання тексту для мови «"+src.t+"» немає"); return; }
+  /* 3.10.1: на фото завжди іноземний текст - тож розпізнаємо мовою співрозмовника
+     і перекладаємо на українську, навіть якщо стояв напрям «українська → …» */
+  const c=trCfg();
+  if(c.dir!=="in"){ c.dir="in"; save(); renderTr(); toast("Фото: переклад "+trLang().t.toLowerCase()+" → українська"); }
+  const src=trLang(), base=OCR_LANG[src.c]||OCR_LANG[offKey(src.c)];
+  if(!base){ toast("Розпізнавання тексту для мови «"+src.t+"» немає"); return; }
+  const lang = base==="eng" ? "eng" : base+"+eng";                  // вивіски й меню часто дублюють англійською
   $("#tr-out").hidden=false; $("#tr-mode").hidden=false; $("#tr-mode").textContent="📷 Розпізнаю текст з фото ("+src.t.toLowerCase()+")";
   $("#tr-text").textContent="Готую розпізнавання… перший раз для мови потрібен інтернет";
   try{
@@ -3178,7 +3183,13 @@ async function trPhoto(file){
     });
     const img=await ocrShrink(file);
     const r=await w.recognize(img);
-    const text=ocrClean(r && r.data && r.data.text, lang);
+    const d=(r&&r.data)||{};
+    let raw=d.text;
+    if(Array.isArray(d.lines) && d.lines.length){                     // відкидаємо рядки, яких рушій «не впевнений» (смітні символи)
+      const good=d.lines.filter(l=>(l.confidence||0)>=55 && /[\p{L}\p{N}]{2,}/u.test(l.text||""));
+      if(good.length) raw=good.map(l=>l.text).join("");
+    }
+    const text=ocrClean(raw, base);
     if(!text){ $("#tr-text").textContent="На фото не знайшов тексту. Сфотографуй ближче, рівно і при доброму світлі."; return; }
     $("#tr-in").value=text; trFit();
     trRun();
