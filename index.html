@@ -37,13 +37,13 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.05;z
 .screen.on{display:flex}
 .spacer{flex:1}
 .tabbar{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:600px;z-index:8;
-  display:grid;grid-template-columns:repeat(4,1fr);background:var(--board-dk);
+  display:grid;grid-template-columns:repeat(5,1fr);background:var(--board-dk);
   border-top:1px solid color-mix(in srgb,var(--chalk) 14%,transparent);padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
 .tabbar[hidden]{display:none}
 .tabbar button{background:none;border:0;color:var(--dim);font:inherit;display:flex;flex-direction:column;align-items:center;
   gap:1px;padding:6px 0;border-radius:8px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tabbar .ti{font-size:20px;line-height:1;filter:grayscale(1);opacity:.7}
-.tabbar .tt{font-size:11.5px}
+.tabbar .tt{font-size:11px;white-space:nowrap}
 .tabbar button.on{color:var(--chalk)}
 .tabbar button.on .ti{filter:none;opacity:1}
 body.hastabs{--nav:76px}
@@ -1042,8 +1042,6 @@ table.cw td.cell.sel span.n{color:#5a4a1a}
     <div><div class="t">Кросворд</div><div class="d" id="sk-cw"></div></div></button>
   <button class="skill" style="--c:var(--sky)" data-go="drive"><span class="ic">🚗</span>
     <div><div class="t">За кермом</div><div class="d">Голосом, без екрана · 13 тем</div></div></button>
-  <button class="skill" style="--c:var(--green)" data-go="tr"><span class="ic">🌐</span>
-    <div><div class="t">Перекладач</div><div class="d">Онлайн і офлайн · голос, текст, фото</div></div></button>
   <div class="spacer"></div>
   <div class="verline" id="ver-skill"></div>
 </section>
@@ -1079,7 +1077,7 @@ table.cw td.cell.sel span.n{color:#5a4a1a}
 <!-- ===== ПЕРЕКЛАДАЧ (онлайн + офлайн) ===== -->
 <section id="s-tr" class="screen">
   <div class="topbar">
-    <button aria-label="Назад" title="Назад" class="exitbtn" id="tr-back"><svg class="bk" viewBox="0 0 96 96" aria-hidden="true"><g fill="none" style="stroke:var(--yellow)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M70 48H28"/><path d="M45 30L27 48L45 66"/></g></svg></button>
+    <button aria-label="Назад" title="Назад" class="exitbtn" id="tr-back" hidden style="display:none"><svg class="bk" viewBox="0 0 96 96" aria-hidden="true"><g fill="none" style="stroke:var(--yellow)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M70 48H28"/><path d="M45 30L27 48L45 66"/></g></svg></button>
     <div><h1 style="font-size:19px;margin:0">Перекладач</h1><div class="sub">Онлайн і офлайн · говори, пиши або фото</div></div>
   </div>
   <div class="sect">Мова співрозмовника</div>
@@ -1486,6 +1484,7 @@ table.cw td.cell.sel span.n{color:#5a4a1a}
   <button data-tb="s-home"><span class="ti">🏠</span><span class="tt">Головна</span></button>
   <button data-tb="s-learn"><span class="ti">🎯</span><span class="tt">Вчити</span></button>
   <button data-tb="s-skill"><span class="ti">🧩</span><span class="tt">Практика</span></button>
+  <button data-tb="s-tr"><span class="ti">🌐</span><span class="tt">Перекладач</span></button>
   <button data-tb="s-more"><span class="ti">👤</span><span class="tt">Профіль</span></button>
 </nav>
 <div class="toast" id="toast"></div>
@@ -2116,13 +2115,13 @@ function showTab(id){
   $$(".screen").forEach(s=>s.classList.remove("on"));
   $("#"+id).classList.add("on");
   ({"s-home":renderHome,"s-skill":renderSkill,"s-learn":renderLearn,"s-level":renderLevel,"s-cwhome":renderCwHome,"s-texts":renderTexts,
-    "s-stats":renderStats,"s-more":renderProfiles}[id]||function(){})();
+    "s-stats":renderStats,"s-more":renderProfiles,"s-tr":trShow}[id]||function(){})();
   updTabbar();
   window.scrollTo(0,0);
 }
 /* Нижні вкладки видно лише на основних екранах; у вправах, грі за кермом тощо — ховаємо */
 const TABMAP={"s-home":"s-home","s-learn":"s-learn","s-level":"s-learn","s-skill":"s-skill","s-texts":"s-skill",
-  "s-cwhome":"s-skill","s-more":"s-more","s-stats":"s-home"};
+  "s-cwhome":"s-skill","s-more":"s-more","s-stats":"s-home","s-tr":"s-tr"};
 function updTabbar(){
   const cur=overlay?null:TABMAP[tab], bar=$("#tabbar");
   bar.hidden=!cur; document.body.classList.toggle("hastabs",!!cur);
@@ -2136,14 +2135,15 @@ function openOverlay(id){
 }
 const closeOverlay=()=>showTab(tab);
 /* 3.10.0: запамʼятовуємо останній пункт меню - з нього й стартуємо при наступному запуску */
-const MENU_KEY="wh.lastMenu", MENU_OVL=["tr","drive","battle","match"];
+const MENU_KEY="wh.lastMenu", MENU_OVL=["drive","battle","match"];
 function menuRemember(id){ try{ localStorage.setItem(MENU_KEY,id); }catch(e){} }
 function menuRestore(){
   let id=""; try{ id=localStorage.getItem(MENU_KEY)||""; }catch(e){}
+  if(id==="tr") id="s-tr";                                           // до 3.11 перекладач був пунктом «Практики»
   if(isDE() && /^(s-texts|drive)$/.test(id)) id="";                 // для німецької цих пунктів немає
   if(MENU_OVL.includes(id)){
     showTab("s-skill");                                             // «Назад» з пункту веде в його меню
-    try{ ({drive:openDrive, tr:openTr, battle:openBattle, match:openMatch})[id](); }catch(e){ showTab("s-home"); }
+    try{ ({drive:openDrive, battle:openBattle, match:openMatch})[id](); }catch(e){ showTab("s-home"); }
     menuRemember(id);
     return;
   }
@@ -2216,7 +2216,7 @@ function renderThemes(){
    стає «🆕 Є версія 3.0.1». Посеред тренування не питає - спитає, коли
    повернешся на головну. Сама гра не оновлюється: sw.js віддає збережену
    версію, доки не натиснеш «Оновити». sw.js між версіями НЕ змінювати. */
-const APP_VERSION="3.10.1";            // лише цифри: за ними порівнюються версії
+const APP_VERSION="3.11.0";            // лише цифри: за ними порівнюються версії
 const APP_DATE="14.12.2026";
 const APP_EDITION="kysya_edition";    // назва прошивки: 3.5.2_kysya_edition
 const verName=v=>{ v=String(v||""); return /_/.test(v) ? v : v+"_"+APP_EDITION; };
@@ -2910,7 +2910,9 @@ const trFrom=()=>trCfg().dir==="in" ? trLang() : UA;
 const trTo=()=>trCfg().dir==="in" ? UA : trLang();
 let trLast=null, trRec=null, trVizT=null;
 
-function openTr(){ renderTr(); $("#tr-out").hidden=!trLast; openOverlay("s-tr"); requestAnimationFrame(trFit); }
+/* 3.11.0: перекладач - окрема вкладка внизу (поруч із «Вчити» й «Практика») */
+function trShow(){ renderTr(); $("#tr-out").hidden=!trLast; requestAnimationFrame(trFit); }
+function openTr(){ showTab("s-tr"); }
 function renderTr(){
   const c=trCfg();
   const box=$("#tr-langs"); box.innerHTML="";
@@ -5053,7 +5055,7 @@ $("#go-hard").onclick   =()=>startCards(getLevel(S.level),"hard");
 $("#go-list").onclick   =()=>{ listLevel=S.level; renderList(); openOverlay("s-list"); };
 $("#r-close").onclick   =closeOverlay;
 $("#dv-back").onclick=closeOverlay;
-$("#tr-back").onclick=closeOverlay;
+$("#tr-back").onclick=()=>showTab("s-home");
 /* Поміняти мови місцями: велика кнопка ⇄ або дотик до будь-якої з мов.
    Якщо в полі вже перекладений текст - як у Google: переклад переходить у поле
    і одразу перекладається у зворотний бік; інакше старий результат ховаємо. */
