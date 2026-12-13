@@ -2216,7 +2216,7 @@ function renderThemes(){
    стає «🆕 Є версія 3.0.1». Посеред тренування не питає - спитає, коли
    повернешся на головну. Сама гра не оновлюється: sw.js віддає збережену
    версію, доки не натиснеш «Оновити». sw.js між версіями НЕ змінювати. */
-const APP_VERSION="3.11.1";            // лише цифри: за ними порівнюються версії
+const APP_VERSION="3.11.2";            // лише цифри: за ними порівнюються версії
 const APP_DATE="14.12.2026";
 const APP_EDITION="kysya_edition";    // назва прошивки: 3.5.2_kysya_edition
 const verName=v=>{ v=String(v||""); return /_/.test(v) ? v : v+"_"+APP_EDITION; };
@@ -3153,13 +3153,54 @@ async function ocrWorker(lang,onProg){
 }
 /* 3.11.1: фото готуємо до розпізнавання - розмір 1600-2600 px, відтінки сірого
    і розтягування контрасту (кольорова підсвітка, як у літаку, «топить» текст) */
+/* Шукаємо на фото світлий аркуш (меню, табличку): найбільша світла пляма на
+   зменшеній копії (поріг Оцу) - її рамка з невеликим запасом. Якщо аркуш і так
+   майже на весь кадр або плями не знайшли - не обрізаємо. */
+function ocrPaperBox(c){
+  const W=180, H=Math.max(1,Math.round(c.height*W/c.width)), t=document.createElement("canvas"); t.width=W; t.height=H;
+  const tg=t.getContext("2d",{willReadFrequently:true}); tg.drawImage(c,0,0,W,H);
+  const px=tg.getImageData(0,0,W,H).data, n=W*H, Y=new Uint8Array(n), hist=new Float64Array(256);
+  for(let i=0,j=0;j<n;i+=4,j++){ const y=(px[i]*299+px[i+1]*587+px[i+2]*114)/1000|0; Y[j]=y; hist[y]++; }
+  let sum=0; for(let i=0;i<256;i++) sum+=i*hist[i];
+  let sB=0,wB=0,best=0,thr=128; for(let i=0;i<256;i++){ wB+=hist[i]; if(!wB) continue; const wF=n-wB; if(!wF) break;
+    sB+=i*hist[i]; const mB=sB/wB, mF=(sum-sB)/wF, v=wB*wF*(mB-mF)*(mB-mF); if(v>best){ best=v; thr=i; } }
+  // світлі пікселі; «дірки» від тексту закриваємо, дивлячись на сусідів
+  let M=new Uint8Array(n); for(let j=0;j<n;j++) M[j]=Y[j]>thr?1:0;
+  for(let it=0;it<3;it++){ const E=new Uint8Array(n);                // ерозія: рвемо тонкі перешийки між аркушем і світлим фоном
+    for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){ const k=y*W+x; E[k]=M[k]&M[k-1]&M[k+1]&M[k-W]&M[k+W]; }
+    M=E; }
+  const lab=new Int32Array(n), st=new Int32Array(n); let bestA=0, bb=null, id=0;
+  for(let s0=0;s0<n;s0++){ if(!M[s0]||lab[s0]) continue; id++; let sp=0; st[sp++]=s0; lab[s0]=id;
+    let a=0,x0=W,y0=H,x1=0,y1=0;
+    while(sp){ const k=st[--sp], x=k%W, y=(k/W)|0; a++; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y;
+      for(const q of [k-1,k+1,k-W,k+W]){ if(q<0||q>=n) continue; const qx=q%W; if(Math.abs(qx-x)>1) continue; if(M[q]&&!lab[q]){ lab[q]=id; st[sp++]=q; } } }
+    if(a>bestA){ bestA=a; bb={x0,y0,x1,y1,id}; } }
+  if(!bb) return null;
+  /* пляма може «протікати» на світлі шматки фону - лишаємо лише ті стовпці й рядки,
+     де аркуша щонайменше половина від найщільнішого */
+  { const cs=new Uint32Array(W), rs=new Uint32Array(H);
+    for(let y=bb.y0;y<=bb.y1;y++) for(let x=bb.x0;x<=bb.x1;x++) if(lab[y*W+x]===bb.id){ cs[x]++; rs[y]++; }
+    const cm=Math.max(...cs), rm=Math.max(...rs);
+    let a=bb.x0; while(a<bb.x1 && cs[a]<cm*.5) a++; let z=bb.x1; while(z>a && cs[z]<cm*.5) z--;
+    let u=bb.y0; while(u<bb.y1 && rs[u]<rm*.5) u++; let v=bb.y1; while(v>u && rs[v]<rm*.5) v--;
+    bb={x0:a,y0:u,x1:z,y1:v}; }
+  const bw=bb.x1-bb.x0+1, bh=bb.y1-bb.y0+1, frac=bw*bh/n;
+  if(frac>0.88 || frac<0.10 || bestA<n*0.06) return null;
+  const k=c.width/W, m=3+Math.round(Math.max(bw,bh)*0.01);                // запас повертає з'їдене ерозією
+  const x=Math.max(0,bb.x0-m), y=Math.max(0,bb.y0-m), x2=Math.min(W,bb.x1+1+m), y2=Math.min(H,bb.y1+1+m);
+  return {x:Math.round(x*k), y:Math.round(y*k), w:Math.round((x2-x)*k), h:Math.round((y2-y)*k)};
+}
 function ocrShrink(file,max=2600,min=1600){
   return new Promise((ok)=>{
     const img=new Image(), url=URL.createObjectURL(file);
     img.onload=()=>{ const big=Math.max(img.width,img.height);
       const k=big>max ? max/big : (big<min ? min/big : 1); const c=document.createElement("canvas");
       c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
-      const g=c.getContext("2d",{willReadFrequently:true}); g.imageSmoothingQuality="high"; g.drawImage(img,0,0,c.width,c.height);
+      let g=c.getContext("2d",{willReadFrequently:true}); g.imageSmoothingQuality="high"; g.drawImage(img,0,0,c.width,c.height);
+      try{ const bx=ocrPaperBox(c); if(bx){                         // 3.11.2: обрізаємо до аркуша - фон навколо збиває розпізнавання
+        const c2=document.createElement("canvas"); c2.width=bx.w; c2.height=bx.h;
+        const g2=c2.getContext("2d",{willReadFrequently:true}); g2.drawImage(c,bx.x,bx.y,bx.w,bx.h,0,0,bx.w,bx.h);
+        c.width=bx.w; c.height=bx.h; g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(c2,0,0); } }catch(e){}
       try{
         const d=g.getImageData(0,0,c.width,c.height), px=d.data, n=px.length/4, hist=new Uint32Array(256), Y=new Uint8Array(n);
         for(let i=0,j=0;i<px.length;i+=4,j++){ const y=(px[i]*299+px[i+1]*587+px[i+2]*114)/1000|0; Y[j]=y; hist[y]++; }
