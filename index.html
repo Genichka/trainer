@@ -2112,6 +2112,7 @@ function showTab(id){
   if(id==="s-home" && UPD && updAsked!==UPD.version) setTimeout(()=>{ if(tab==="s-home"&&!overlay) askUpdate(); },400);
   if(id==="s-level" && tab!=="s-level") prevTab=tab;
   overlay=null; tab=id;
+  if(TABMAP[id]) menuRemember(id);
   $$(".screen").forEach(s=>s.classList.remove("on"));
   $("#"+id).classList.add("on");
   ({"s-home":renderHome,"s-skill":renderSkill,"s-learn":renderLearn,"s-level":renderLevel,"s-cwhome":renderCwHome,"s-texts":renderTexts,
@@ -2134,6 +2135,20 @@ function openOverlay(id){
   window.scrollTo(0,0);
 }
 const closeOverlay=()=>showTab(tab);
+/* 3.10.0: запамʼятовуємо останній пункт меню - з нього й стартуємо при наступному запуску */
+const MENU_KEY="wh.lastMenu", MENU_OVL=["tr","drive","battle","match"];
+function menuRemember(id){ try{ localStorage.setItem(MENU_KEY,id); }catch(e){} }
+function menuRestore(){
+  let id=""; try{ id=localStorage.getItem(MENU_KEY)||""; }catch(e){}
+  if(isDE() && /^(s-texts|drive)$/.test(id)) id="";                 // для німецької цих пунктів немає
+  if(MENU_OVL.includes(id)){
+    showTab("s-skill");                                             // «Назад» з пункту веде в його меню
+    try{ ({drive:openDrive, tr:openTr, battle:openBattle, match:openMatch})[id](); }catch(e){ showTab("s-home"); }
+    menuRemember(id);
+    return;
+  }
+  showTab(id && TABMAP[id] && $("#"+id) ? id : "s-home");
+}
 let toastT;
 function toast(m){ const e=$("#toast"); e.textContent=m; e.classList.add("on");
   clearTimeout(toastT); toastT=setTimeout(()=>e.classList.remove("on"),1800); }
@@ -2201,7 +2216,7 @@ function renderThemes(){
    стає «🆕 Є версія 3.0.1». Посеред тренування не питає - спитає, коли
    повернешся на головну. Сама гра не оновлюється: sw.js віддає збережену
    версію, доки не натиснеш «Оновити». sw.js між версіями НЕ змінювати. */
-const APP_VERSION="3.9.0";            // лише цифри: за ними порівнюються версії
+const APP_VERSION="3.10.0";            // лише цифри: за ними порівнюються версії
 const APP_DATE="14.12.2026";
 const APP_EDITION="kysya_edition";    // назва прошивки: 3.5.2_kysya_edition
 const verName=v=>{ v=String(v||""); return /_/.test(v) ? v : v+"_"+APP_EDITION; };
@@ -4994,6 +5009,7 @@ $("#dt-cards").onclick=()=>startCards(getLevel(S.level),"mix",null);
 $$(".homebtn").forEach(b=>b.onclick=()=>{
   const t=b.dataset.back; showTab(t==="prev" ? ((!prevTab||prevTab==="s-skill"||prevTab==="s-home") ? "s-home" : prevTab) : (t||"s-home")); });
 $$(".skill").forEach(b=>b.onclick=()=>{ const g=b.dataset.go;
+  if(MENU_OVL.includes(g)) menuRemember(g);
   ({drive:openDrive, tr:openTr, battle:openBattle, match:openMatch}[g] || (()=>showTab(g)))(); });
 $("#go-skill").onclick  =()=>showTab("s-learn");
 $("#go-start").onclick  =()=>startCards(getLevel(S.level),"mix",null);
@@ -5174,7 +5190,7 @@ if(!ALL.gf1){ ALL.gf1=1; ALL.theme="grafana"; save(); }
 /* за замовчуванням тренуємо лише іменники — вимикається в Профілі */
 if(!ALL.nf1){ ALL.nf1=1; Object.values(ALL.profiles||{}).forEach(pr=>{ if(pr.nounsOnly===undefined) pr.nounsOnly=true; }); save(); }
 applyTheme(ALL.theme);
-showTab("s-home");
+menuRestore();
 checkRemind();
 renderVersion();
 
