@@ -448,6 +448,9 @@ table.cw td.cell.sel span.n{color:#5a4a1a}
 .tr-swap.spin{transform:rotate(180deg)}
 .tr-out{margin-top:12px;padding:14px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--chalk) 16%,transparent);background:var(--board-lt)}
 .tr-out[hidden]{display:none}
+.tr-off{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:9px 12px;border-radius:var(--r);border:1px dashed color-mix(in srgb,var(--chalk) 22%,transparent);font-size:13.5px;color:var(--dim)}
+.tr-off b{color:var(--chalk);font-weight:600}
+.tr-mode{font-size:12px;color:var(--dim);margin-bottom:6px}
 .tr-text{font-size:20px;line-height:1.4;-webkit-user-select:text;user-select:text}
 .tr-acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .tr-acts .btn{width:auto;flex:1;min-width:110px}
@@ -1040,7 +1043,7 @@ table.cw td.cell.sel span.n{color:#5a4a1a}
   <button class="skill" style="--c:var(--sky)" data-go="drive"><span class="ic">🚗</span>
     <div><div class="t">За кермом</div><div class="d">Голосом, без екрана · 13 тем</div></div></button>
   <button class="skill" style="--c:var(--green)" data-go="tr"><span class="ic">🌐</span>
-    <div><div class="t">Перекладач</div><div class="d">Онлайн · голосом або текстом</div></div></button>
+    <div><div class="t">Перекладач</div><div class="d">Онлайн і офлайн · голосом або текстом</div></div></button>
   <div class="spacer"></div>
   <div class="verline" id="ver-skill"></div>
 </section>
@@ -1073,14 +1076,15 @@ table.cw td.cell.sel span.n{color:#5a4a1a}
 </section>
 
 <!-- ===== БАТЛ ===== -->
-<!-- ===== ПЕРЕКЛАДАЧ (онлайн) ===== -->
+<!-- ===== ПЕРЕКЛАДАЧ (онлайн + офлайн) ===== -->
 <section id="s-tr" class="screen">
   <div class="topbar">
     <button aria-label="Назад" title="Назад" class="exitbtn" id="tr-back"><svg class="bk" viewBox="0 0 96 96" aria-hidden="true"><g fill="none" style="stroke:var(--yellow)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M70 48H28"/><path d="M45 30L27 48L45 66"/></g></svg></button>
-    <div><h1 style="font-size:19px;margin:0">Перекладач</h1><div class="sub">Онлайн · говори або пиши</div></div>
+    <div><h1 style="font-size:19px;margin:0">Перекладач</h1><div class="sub">Онлайн і офлайн · говори або пиши</div></div>
   </div>
   <div class="sect">Мова співрозмовника</div>
   <div class="chips" id="tr-langs"></div>
+  <div class="tr-off" id="tr-off"></div>
   <div class="tr-dir">
     <button class="tr-lang" id="tr-from" title="Поміняти мови місцями"></button>
     <button class="tr-swap" id="tr-swap" aria-label="Поміняти мови місцями" title="Поміняти мови місцями"><svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 16h30"/><path d="M30 8l8 8-8 8"/><path d="M40 32H10"/><path d="M18 24l-8 8 8 8"/></g></svg></button>
@@ -1093,6 +1097,7 @@ table.cw td.cell.sel span.n{color:#5a4a1a}
   </div>
   <div class="dv-viz off" id="tr-viz"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="tr-out" id="tr-out" hidden>
+    <div class="tr-mode" id="tr-mode" hidden></div>
     <div class="tr-text" id="tr-text"></div>
     <div class="tr-acts">
       <button class="btn sm ghost" id="tr-say">🔊 Озвучити</button>
@@ -2194,8 +2199,8 @@ function renderThemes(){
    стає «🆕 Є версія 3.0.1». Посеред тренування не питає - спитає, коли
    повернешся на головну. Сама гра не оновлюється: sw.js віддає збережену
    версію, доки не натиснеш «Оновити». sw.js між версіями НЕ змінювати. */
-const APP_VERSION="3.7.3";            // лише цифри: за ними порівнюються версії
-const APP_DATE="08.12.2026";
+const APP_VERSION="3.8.0";            // лише цифри: за ними порівнюються версії
+const APP_DATE="14.12.2026";
 const APP_EDITION="kysya_edition";    // назва прошивки: 3.5.2_kysya_edition
 const verName=v=>{ v=String(v||""); return /_/.test(v) ? v : v+"_"+APP_EDITION; };
 function renderVersion(){
@@ -2257,7 +2262,7 @@ async function doUpdate(){
   updMsg("оновлюю до "+(UPD?verName(UPD.version):"нової версії")+"…");
   try{ save(); }catch(e){}
   try{ localStorage.setItem("slova.updFrom",APP_VERSION); }catch(e){}
-  try{ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }catch(e){}
+  try{ const ks=await caches.keys(); await Promise.all(ks.filter(k=>k!=="transformers-cache").map(k=>caches.delete(k))); }catch(e){}   // моделі офлайн-перекладу не чіпаємо
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
   setTimeout(()=>location.replace(location.pathname+"?v="+Date.now()),300);
 }
@@ -2862,7 +2867,8 @@ function closeBattle(){ if(BT){ clearInterval(BT.timer); BT.end=0; } showTab("s-
 
 /* ==================== ПЕРЕКЛАДАЧ (онлайн) ====================
    Переклад через безкоштовні сервіси (Google gtx, запасний — MyMemory).
-   Потрібен інтернет. Ввід — текстом або голосом (мікрофон телефона). */
+   Без інтернету — офлайн-переклад на самому телефоні (див. нижче, 3.8.0).
+   Ввід — текстом або голосом (мікрофон телефона). */
 const TR_LANGS=[
   {c:"en", loc:"en-US", f:"🇬🇧", t:"Англійська"},
   {c:"pl", loc:"pl-PL", f:"🇵🇱", t:"Польська"},
@@ -2877,6 +2883,7 @@ const TR_LANGS=[
   {c:"ro", loc:"ro-RO", f:"🇷🇴", t:"Румунська"},
   {c:"hu", loc:"hu-HU", f:"🇭🇺", t:"Угорська"},
   {c:"tr", loc:"tr-TR", f:"🇹🇷", t:"Турецька"},
+  {c:"zh-CN", loc:"zh-CN", f:"🇨🇳", t:"Китайська"},
   {c:"ar", loc:"ar-SA", f:"🇸🇦", t:"Арабська"}
 ];
 const UA={c:"uk", loc:"uk-UA", f:"🇺🇦", t:"Українська"};
@@ -2899,6 +2906,7 @@ function renderTr(){
   const lb=(el,l,cap)=>{ el.innerHTML='<span class="cap"><span class="fl">'+l.f+'</span>'+cap+'</span><b>'+l.t+'</b>'; };
   lb($("#tr-from"),trFrom(),"з мови"); lb($("#tr-to"),trTo(),"на мову");
   $("#tr-in").placeholder = "Напиши "+trFrom().t.toLowerCase()+" або натисни «Говорити»";
+  renderTrOff();
   renderTrSaved();
 }
 function renderTrSaved(){
@@ -2933,10 +2941,10 @@ function trChunks(text,max=TR_CHUNK){
 async function trPiece(text,from,to){
   const q=encodeURIComponent(text);
   try{
-    const r=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl="+from+"&tl="+to+"&dt=t&q="+q,{cache:"no-store"});
+    const r=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl="+from+"&tl="+to+"&dt=t&q="+q,{cache:"no-store",signal:trTimeout(9000)});
     if(r.ok){ const j=await r.json(); const s=(j[0]||[]).map(x=>x[0]).join(""); if(s) return s; }
   }catch(e){}
-  const r2=await fetch("https://api.mymemory.translated.net/get?q="+q+"&langpair="+from+"|"+to,{cache:"no-store"});
+  const r2=await fetch("https://api.mymemory.translated.net/get?q="+q+"&langpair="+from+"|"+to,{cache:"no-store",signal:trTimeout(9000)});
   const j2=await r2.json();
   const st=j2 && +j2.responseStatus;
   if(st===429||st===403||/MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test((j2&&j2.responseDetails)||"")) throw new Error("quota");
@@ -2958,14 +2966,162 @@ async function trTranslate(text,from,to,onProgress){
   await Promise.all(Array.from({length:Math.min(TR_PAR,chunks.length)},worker));
   return res.join("");
 }
+/* ==================== ОФЛАЙН-ПЕРЕКЛАД (3.8.0) ====================
+   Переклад на самому телефоні, без інтернету: моделі Helsinki-NLP opus-mt
+   (Xenova, ONNX) через Transformers.js. Бібліотека й рушій ONNX лежать у ./vendor
+   (той самий сайт - sw.js кешує їх сам), моделі один раз завантажуються з
+   huggingface.co і зберігаються в кеші браузера "transformers-cache".
+   Прямих моделей «X ↔ українська» мало, тому йдемо через англійську:
+   китайська → англійська → українська. Для турецької є лише напрям → українська. */
+const OFF_PAIRS={
+  en:{in:["en-uk"], out:["uk-en"]},
+  de:{in:["de-en","en-uk"], out:["uk-en","en-de"]},
+  zh:{in:["zh-en","en-uk"], out:["uk-en","en-zh"]},
+  tr:{in:["tr-en","en-uk"], out:null}
+};
+const OFF_MB=110, OFF_CACHE="transformers-cache";
+const offKey=c=>String(c||"").split("-")[0];
+let offLib=null, offBusy=false, offMsgTxt="";
+const offPipes={};
+function trTimeout(ms){ try{ return AbortSignal.timeout(ms); }catch(e){ return undefined; } }
+function offAll(k){ const p=OFF_PAIRS[k]; return p ? [...new Set([...p.in, ...(p.out||[])])] : []; }
+function offHave(){ const c=trCfg(); if(!c.off) c.off={}; return c.off; }
+function offChain(from,to){
+  const f=offKey(from), t=offKey(to);
+  if(t==="uk") return OFF_PAIRS[f] ? OFF_PAIRS[f].in : null;
+  if(f==="uk") return OFF_PAIRS[t] ? OFF_PAIRS[t].out : null;
+  return null;
+}
+const offReady=ch=>!!ch && ch.every(p=>offHave()[p]);
+async function offLoadLib(){
+  if(offLib) return offLib;
+  const T=await import("./vendor/transformers.min.js");
+  T.env.allowLocalModels=false;
+  T.env.useBrowserCache=true;
+  T.env.backends.onnx.wasm.wasmPaths=new URL("./vendor/",location.href).href;
+  T.env.backends.onnx.wasm.numThreads=1;
+  offLib=T; return T;
+}
+async function offPipe(pair,onProg){
+  if(offPipes[pair]) return offPipes[pair];
+  const T=await offLoadLib();
+  offPipes[pair]=await T.pipeline("translation","Xenova/opus-mt-"+pair,{dtype:"q8", device:"wasm", progress_callback:onProg});
+  return offPipes[pair];
+}
+async function offDrop(keep){ // звільняємо памʼять від моделей, які зараз не потрібні
+  for(const k of Object.keys(offPipes)) if(!keep.includes(k)){
+    try{ await offPipes[k].dispose(); }catch(e){} delete offPipes[k];
+  }
+}
+async function offTranslate(text,chain,onProgress){
+  await offDrop(chain);
+  const parts=trChunks(text,300), res=[];
+  for(let i=0;i<parts.length;i++){
+    const m=parts[i].match(/^(\s*)([\s\S]*?)(\s*)$/);
+    let t=m[2];
+    if(t) for(const pair of chain){ const p=await offPipe(pair); const o=await p(t,{max_new_tokens:400}); t=(o&&o[0]&&o[0].translation_text)||t; }
+    res.push(m[1]+t+m[3]);
+    if(onProgress) onProgress(i+1,parts.length,res);
+  }
+  return res.join("");
+}
+function offMsg(t){ offMsgTxt=t; const e=$("#tr-off-msg"); if(e) e.textContent=t; }
+function renderTrOff(){
+  const box=$("#tr-off"); if(!box) return;
+  const L=trLang(), k=offKey(L.c), all=offAll(k);
+  if(!all.length){ box.innerHTML='<span>📴 Офлайн для мови «'+L.t+'» поки немає — лише з інтернетом</span>'; return; }
+  if(offBusy){ box.innerHTML='<span id="tr-off-msg">⏳ '+escH(offMsgTxt||"Готую…")+'</span>'; return; }
+  const have=offHave(), miss=all.filter(p=>!have[p]);
+  const note=OFF_PAIRS[k].out ? "" : " (лише "+L.t.toLowerCase()+" → українська)";
+  if(!miss.length){
+    box.innerHTML='<span>✅ <b>Офлайн готово</b>'+note+'</span><button class="btn sm ghost" id="tr-off-del">Видалити</button>';
+    $("#tr-off-del").onclick=offDelete;
+  }else{
+    box.innerHTML='<span>📴 Без інтернету поки не працює'+note+'</span><button class="btn sm" id="tr-off-dl">📥 Офлайн · ~'+(miss.length*OFF_MB)+' МБ</button>';
+    $("#tr-off-dl").onclick=offDownload;
+  }
+}
+async function offDownload(){
+  if(offBusy) return;
+  if(!navigator.onLine){ toast("Потрібен інтернет (краще Wi-Fi), щоб завантажити офлайн-переклад"); return; }
+  const L=trLang(), have=offHave(), pairs=offAll(offKey(L.c)).filter(p=>!have[p]);
+  if(!pairs.length) return;
+  try{ if(navigator.storage && navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
+  offBusy=true; offMsgTxt="Готую рушій перекладу…"; renderTrOff();
+  try{
+    await offWarm(true);
+    for(let i=0;i<pairs.length;i++){
+      const files={};
+      await offPipe(pairs[i],e=>{
+        if(e && e.status==="progress" && e.total){
+          files[e.file]=[e.loaded||0,e.total];
+          const v=Object.values(files), l=v.reduce((a,b)=>a+b[0],0), t=v.reduce((a,b)=>a+b[1],0);
+          offMsg("Завантаження "+(i+1)+" / "+pairs.length+" · "+Math.round(l/1048576)+" з "+Math.round(t/1048576)+" МБ");
+        }
+      });
+      have[pairs[i]]=true; save();
+      await offDrop([]);
+    }
+    offBusy=false; renderTrOff();
+    toast("✅ Офлайн-переклад для мови «"+L.t+"» готовий");
+  }catch(e){
+    offBusy=false; renderTrOff();
+    toast("Не вдалося завантажити: перевір інтернет і вільне місце на телефоні");
+  }
+}
+async function offDelete(){
+  const L=trLang(), k=offKey(L.c), have=offHave();
+  const keep=new Set(); Object.keys(OFF_PAIRS).filter(x=>x!==k && offAll(x).every(p=>have[p])).forEach(x=>offAll(x).forEach(p=>keep.add(p)));
+  const del=offAll(k).filter(p=>!keep.has(p));
+  await offDrop([]);
+  try{
+    const c=await caches.open(OFF_CACHE);
+    for(const r of await c.keys()) if(del.some(p=>r.url.includes("/opus-mt-"+p+"/"))) await c.delete(r);
+  }catch(e){}
+  del.forEach(p=>delete have[p]); save(); renderTrOff();
+  toast("Офлайн-переклад для мови «"+L.t+"» видалено");
+}
+/* Після «🔄 Оновити» кеш гри чиститься (моделі - ні), тому файли рушія з ./vendor
+   тихо підтягуємо знову, поки є інтернет: sw.js їх збереже для польоту. */
+async function offWarm(force){
+  if(!force && !Object.keys(offHave()).length) return;
+  if(!navigator.onLine) return;
+  for(const f of ["transformers.min.js","ort-wasm-simd-threaded.jsep.mjs","ort-wasm-simd-threaded.jsep.wasm"]){
+    try{ await fetch("./vendor/"+f); }catch(e){}
+  }
+}
+setTimeout(()=>{ try{ if(navigator.serviceWorker && navigator.serviceWorker.controller) offWarm(false); }catch(e){} },8000);
+
+async function trRunOff(text,from,to,chain,run){
+  $("#tr-mode").hidden=false; $("#tr-mode").textContent="📴 Офлайн-переклад на телефоні";
+  $("#tr-text").textContent="Перекладаю офлайн… перший раз може тривати до хвилини";
+  try{
+    const out=await offTranslate(text,chain,(d,n,res)=>{
+      if(run!==window.__trRunId || n<2) return;
+      $("#tr-text").textContent=res.join("")+(d<n?"\n\n⏳ "+d+" / "+n:"");
+    });
+    if(run!==window.__trRunId) return;
+    trLast={src:text, dst:out, from, to, ff:trFrom().f, tf:trTo().f, at:Date.now()};
+    $("#tr-text").textContent=out;
+  }catch(e){
+    if(run!==window.__trRunId) return;
+    $("#tr-text").textContent="Офлайн-переклад не спрацював. Якщо телефон очищав памʼять — завантаж мову ще раз, коли буде інтернет.";
+    trLast=null;
+  }
+}
 async function trRun(){
   const text=$("#tr-in").value.trim();
   if(!text){ toast("Спершу напиши або продиктуй текст"); return; }
-  if(!navigator.onLine){ toast("Немає інтернету — перекладач працює онлайн"); return; }
+  const from=trFrom().c, to=trTo().c, chain=offChain(from,to), canOff=offReady(chain);
+  if(!navigator.onLine && !canOff){
+    toast(chain ? "Немає інтернету. Офлайн-переклад для цієї мови ще не завантажено" : "Немає інтернету — для цього напряму переклад лише онлайн");
+    return;
+  }
   const run=window.__trRunId=(window.__trRunId||0)+1;
-  $("#tr-out").hidden=false; $("#tr-text").textContent="Перекладаю…";
+  $("#tr-out").hidden=false; $("#tr-mode").hidden=true;
+  if(!navigator.onLine){ await trRunOff(text,from,to,chain,run); return; }
+  $("#tr-text").textContent="Перекладаю…";
   try{
-    const from=trFrom().c, to=trTo().c;
     const out=await trTranslate(text,from,to,(d,n,res)=>{
       if(run!==window.__trRunId || n<2) return;
       let k=0; while(k<n && res[k]!==undefined) k++;           // показуємо готовий початок по порядку
@@ -2976,6 +3132,7 @@ async function trRun(){
     $("#tr-text").textContent=out;
   }catch(e){
     if(run!==window.__trRunId) return;
+    if(canOff){ await trRunOff(text,from,to,chain,run); return; }   // інтернет «є», але не працює (літак, слабкий Wi-Fi)
     $("#tr-text").textContent = e.message==="quota"
       ? "Безкоштовний ліміт резервного сервісу перекладу на сьогодні вичерпано. Спробуй пізніше або коротший текст."
       : "Не вдалося перекласти. Перевір інтернет і спробуй ще раз.";
