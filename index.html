@@ -2233,7 +2233,7 @@ function renderThemes(){
    стає «🆕 Є версія 3.0.1». Посеред тренування не питає - спитає, коли
    повернешся на головну. Сама гра не оновлюється: sw.js віддає збережену
    версію, доки не натиснеш «Оновити». sw.js між версіями НЕ змінювати. */
-const APP_VERSION="3.13.0";            // лише цифри: за ними порівнюються версії
+const APP_VERSION="3.13.1";            // лише цифри: за ними порівнюються версії
 const APP_DATE="14.12.2026";
 const APP_EDITION="kysya_edition";    // назва прошивки: 3.5.2_kysya_edition
 const verName=v=>{ v=String(v||""); return /_/.test(v) ? v : v+"_"+APP_EDITION; };
@@ -5224,6 +5224,15 @@ function aiMd(md){
     i++; }
   return o+(ul?"</ul>":""); }
 function aiPlain(md){ return md.replace(/\*\*/g,"").split("\n").filter(l=>!/^\s*\|?\s*:?-{2,}[\s|:-]*$/.test(l)).map(l=>/^\s*\|/.test(l)?l.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>x.trim()).join("\t"):l.replace(/\*\*/g,"")).join("\n"); }
+async function aiPickModels(key,c){
+  const out=[]; if(c.aiModel) out.push(c.aiModel);
+  try{ const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",{headers:{"x-goog-api-key":key}});
+    if(r.ok){ const j=await r.json(), bad=/image|tts|audio|live|embed|robot|computer|aqa|imagen|veo|learnlm|gemma|vision|native|exp\b|deep/i;
+      const sc=n=>{ const v=parseFloat((n.match(/(\d+(?:\.\d+)?)/)||[0,0])[1]); return (/flash/.test(n)?100:/hydrogen|pro/.test(n)?50:0)-(/lite/.test(n)?30:0)+v; };
+      const names=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace(/^models\//,"")).filter(n=>/^gemini/.test(n)&&!bad.test(n));
+      names.sort((a,b)=>sc(b)-sc(a)); for(const n of names) if(!out.includes(n)) out.push(n); } }catch(e){}
+  for(const n of AI_MODELS) if(!out.includes(n)) out.push(n);
+  return out.slice(0,5); }
 async function trAiPhoto(file){
   const c=trCfg(), key=(c.aiKey||"").trim(), out=$("#tr-out"), tx=$("#tr-text"), md=$("#tr-mode");
   out.hidden=false; md.hidden=false; md.textContent="🤖 Розумне фото · ШІ дивиться на фото"; tx.classList.remove("ai"); tx.textContent="Готую фото…";
@@ -5237,22 +5246,25 @@ async function trAiPhoto(file){
       "3) ЦІННИК або ТОВАР: випиши назву й характеристики, переклади назву українською, переведи ціну в гривні за курсом НБУ нижче (вкажи формулу й курс). Потім знайди в пошуку ідентичний або дуже схожий товар в Україні (Rozetka, Епіцентр, Comfy, Prom.ua, Allo, магазини виробника тощо) і зроби порівняльну markdown-таблицю: «Де | Товар | Ціна, грн | Різниця з фото, % | Посилання». Не вигадуй цін і посилань — лише те, що знайшов; якщо не знайшов, так і напиши.\n"+
       "4) Якщо текст нечіткий, познач [?]. Не додавай жодного тексту поза переліченим.\n"+
       (rates?("Курси НБУ на "+rates.date+": "+rates.list+".\n"):"Курсу НБУ немає: вкажи, що ціну в грн потрібно перерахувати самостійно.\n");
-    const models=[(c.aiModel||AI_MODELS[0]),...AI_MODELS.filter(m=>m!==(c.aiModel||AI_MODELS[0]))];
-    let data=null, err=null;
+    const models=await aiPickModels(key,c);
+    let data=null, err=null, em="";
     for(const m of models){
       const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{method:"POST",
         headers:{"Content-Type":"application/json","x-goog-api-key":key},
         body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],tools:[{google_search:{}}],generationConfig:{temperature:.2}})});
-      if(r.ok){ data=await r.json(); break; }
-      err=r.status; if(r.status===400||r.status===401||r.status===403) break;
+      if(r.ok){ data=await r.json(); if(c.aiModel!==m){ c.aiModel=m; save(); } window.__aiUsed=m; break; }
+      err=r.status; try{ em=((await r.json()).error||{}).message||""; }catch(e){}
+      if(r.status===401||r.status===403||r.status===429) break;
+      if(r.status===400 && !/not found|not supported|unsupported|tool/i.test(em)) break;
+      if(r.status===404||r.status===400||r.status>=500){ c.aiModel=""; }
     }
-    if(!data) throw new Error("http"+err);
+    if(!data){ const e=new Error("http"+err); e.detail=em; throw e; }
     const cand=(data.candidates||[])[0]||{}, text=((cand.content||{}).parts||[]).map(p=>p.text||"").join("").trim();
     if(!text) throw new Error("empty");
     let srcs=((cand.groundingMetadata||{}).groundingChunks||[]).map(x=>x.web).filter(Boolean);
     const seen=new Set(); srcs=srcs.filter(w=>!seen.has(w.uri)&&seen.add(w.uri)).slice(0,6);
     const full=text+(srcs.length?"\n\n#### Джерела пошуку\n"+srcs.map(w=>"- ["+(w.title||"сайт")+"]("+w.uri+")").join("\n"):"");
-    tx.classList.add("ai"); tx.innerHTML=aiMd(full); md.textContent="🤖 Розумне фото · Gemini"+(rates?" · курс НБУ "+rates.date:"");
+    tx.classList.add("ai"); tx.innerHTML=aiMd(full); md.textContent="🤖 Розумне фото · "+(window.__aiUsed||"Gemini")+(rates?" · курс НБУ "+rates.date:"");
     trLast={src:"[фото]", dst:aiPlain(full), from:"auto", to:"uk", ff:"🖼️", tf:trTo().f, at:Date.now()};
   }catch(e){
     const m=String(e.message||"");
@@ -5260,7 +5272,7 @@ async function trAiPhoto(file){
     tx.textContent = m==="http429" ? "Денний ліміт безкоштовного ШІ вичерпано. Спробуй пізніше або вимкни «Розумне фото» — працюватиме звичайний переклад."
       : /^http(400|401|403)$/.test(m) ? "Ключ Gemini не підійшов. Перевір його (aistudio.google.com/apikey) і вставте ще раз."
       : !navigator.onLine ? "Для розумного фото потрібен інтернет. Вимкни галочку — звичайний переклад працює і без нього."
-      : "ШІ не відповів ("+m+"). Спробуй ще раз або вимкни «Розумне фото».";
+      : "ШІ не відповів ("+m+(e.detail?": "+String(e.detail).slice(0,160):"")+"). Спробуй ще раз або вимкни «Розумне фото».";
   }
 }
 $("#tr-ai-on").checked=!!trCfg().ai; $("#tr-ai-key").value=trCfg().aiKey||""; $("#tr-ai-box").hidden=!trCfg().ai;
