@@ -1106,6 +1106,7 @@ table.cw td.cell.sel span.n{color:#5a4a1a}
     <button class="btn" id="tr-clear">🧹 Очистити</button>
   </div>
   <label class="tr-aiopt"><input type="checkbox" id="tr-ai-on"><span>🤖 Розумне фото (ШІ): таблиця, ціни в грн, аналоги в Україні</span></label>
+  <button class="btn sm ghost" id="tr-ai-edit" hidden style="margin-top:6px">🔑 Змінити ключ</button>
   <div id="tr-ai-box" hidden>
     <input class="note-box" id="tr-ai-key" type="password" autocomplete="off" placeholder="Ключ Google Gemini (aistudio.google.com/apikey)">
     <div class="sub" style="margin-top:4px">Безкоштовний ключ. Зберігається лише на цьому телефоні.</div>
@@ -2233,7 +2234,7 @@ function renderThemes(){
    стає «🆕 Є версія 3.0.1». Посеред тренування не питає - спитає, коли
    повернешся на головну. Сама гра не оновлюється: sw.js віддає збережену
    версію, доки не натиснеш «Оновити». sw.js між версіями НЕ змінювати. */
-const APP_VERSION="3.13.1";            // лише цифри: за ними порівнюються версії
+const APP_VERSION="3.13.2";            // лише цифри: за ними порівнюються версії
 const APP_DATE="14.12.2026";
 const APP_EDITION="kysya_edition";    // назва прошивки: 3.5.2_kysya_edition
 const verName=v=>{ v=String(v||""); return /_/.test(v) ? v : v+"_"+APP_EDITION; };
@@ -5252,7 +5253,7 @@ async function trAiPhoto(file){
       const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{method:"POST",
         headers:{"Content-Type":"application/json","x-goog-api-key":key},
         body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],tools:[{google_search:{}}],generationConfig:{temperature:.2}})});
-      if(r.ok){ data=await r.json(); if(c.aiModel!==m){ c.aiModel=m; save(); } window.__aiUsed=m; break; }
+      if(r.ok){ data=await r.json(); if(c.aiModel!==m){ c.aiModel=m; save(); } window.__aiUsed=m; if(!c.aiKeyOk){ c.aiKeyOk=true; save(); aiFold(); } break; }
       err=r.status; try{ em=((await r.json()).error||{}).message||""; }catch(e){}
       if(r.status===401||r.status===403||r.status===429) break;
       if(r.status===400 && !/not found|not supported|unsupported|tool/i.test(em)) break;
@@ -5275,9 +5276,17 @@ async function trAiPhoto(file){
       : "ШІ не відповів ("+m+(e.detail?": "+String(e.detail).slice(0,160):"")+"). Спробуй ще раз або вимкни «Розумне фото».";
   }
 }
-$("#tr-ai-on").checked=!!trCfg().ai; $("#tr-ai-key").value=trCfg().aiKey||""; $("#tr-ai-box").hidden=!trCfg().ai;
-$("#tr-ai-on").onchange=e=>{ const c=trCfg(); c.ai=e.target.checked; save(); $("#tr-ai-box").hidden=!c.ai; if(c.ai&&!c.aiKey) setTimeout(()=>$("#tr-ai-key").focus(),50); };
-$("#tr-ai-key").onchange=e=>{ const c=trCfg(); c.aiKey=e.target.value.trim(); save(); toast(c.aiKey?"Ключ збережено":"Ключ видалено"); };
+$("#tr-ai-on").checked=!!trCfg().ai; $("#tr-ai-key").value=trCfg().aiKey||""; aiFold();
+function aiFold(open){ const c=trCfg(), has=!!(c.aiKey||"").trim(); const show=c.ai&&(open||!c.aiKeyOk||!has);
+  $("#tr-ai-box").hidden=!show; $("#tr-ai-edit").hidden=!(c.ai&&has&&!show); }
+$("#tr-ai-on").onchange=e=>{ const c=trCfg(); c.ai=e.target.checked; save(); aiFold(); if(c.ai&&!c.aiKey) setTimeout(()=>$("#tr-ai-key").focus(),50); };
+$("#tr-ai-edit").onclick=()=>{ aiFold(true); $("#tr-ai-key").focus(); };
+$("#tr-ai-key").onchange=async e=>{ const c=trCfg(); c.aiKey=e.target.value.trim(); c.aiKeyOk=false; c.aiModel=""; save();
+  if(!c.aiKey){ toast("Ключ видалено"); return aiFold(); }
+  toast("Перевіряю ключ…");
+  try{ const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=5",{headers:{"x-goog-api-key":c.aiKey}});
+    if(r.ok){ c.aiKeyOk=true; save(); toast("✅ Ключ підійшов"); aiFold(); } else toast("Ключ не підійшов — перевір його"); }
+  catch(er){ toast("Не вдалося перевірити (немає інтернету?). Ключ збережено"); } };
 $("#tr-file").onchange=e=>{ const f=e.target.files&&e.target.files[0], c=trCfg();
   if(f && c.ai){ if(!(c.aiKey||"").trim()){ toast("Встав ключ Gemini або вимкни галочку"); $("#tr-ai-box").hidden=false; $("#tr-ai-key").focus(); return; } return trAiPhoto(f); }
   trPhoto(f); };
